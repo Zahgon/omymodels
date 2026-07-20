@@ -1,8 +1,3 @@
-"""OpenAPI 3 schema parsing and conversion.
-
-This module provides functions to parse OpenAPI 3 schemas and convert them
-to Python model code (Pydantic, Dataclass, SQLAlchemy, etc.).
-"""
 
 import json
 from typing import Dict
@@ -19,18 +14,15 @@ def _oas_to_python_type(prop_def: Dict) -> str:
     oas_type = prop_def.get("type", "string")
     oas_format = prop_def.get("format")
 
-    # Handle refs
     if "$ref" in prop_def:
         ref = prop_def["$ref"]
         return ref.split("/")[-1]
 
-    # Handle arrays
     if oas_type == "array":
         items = prop_def.get("items", {})
         item_type = _oas_to_python_type(items)
         return f"{item_type}[]"
 
-    # Type mapping
     type_map = {
         ("string", None): "varchar",
         ("string", "date"): "date",
@@ -64,7 +56,6 @@ def _parse_openapi3_schema(schema_content: str) -> tuple:
     try:
         schema = json.loads(schema_content)
     except json.JSONDecodeError:
-        # Try YAML if JSON fails
         try:
             import yaml
             schema = yaml.safe_load(schema_content)
@@ -75,7 +66,6 @@ def _parse_openapi3_schema(schema_content: str) -> tuple:
 
     schemas = schema.get("components", {}).get("schemas", {})
     if not schemas:
-        # Try top-level definitions (Swagger 2.0 compatibility)
         schemas = schema.get("definitions", {})
 
     tables = []
@@ -111,7 +101,6 @@ def _parse_openapi3_schema(schema_content: str) -> tuple:
             tables.append(table)
 
         elif "enum" in definition:
-            # Handle enum types
             from table_meta import Type
 
             enum_type = Type(

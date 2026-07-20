@@ -1,14 +1,9 @@
-"""Plugin system for custom generators.
-
-Allows users to register their own model generators without forking the repository.
-"""
 
 import sys
 from typing import Dict, Type
 
 from omymodels.generation.base import BaseGenerator
 
-# Registry of custom generators
 _custom_generators: Dict[str, Type[BaseGenerator]] = {}
 
 
@@ -37,7 +32,6 @@ def register_generator(name: str, generator_class: Type[BaseGenerator]) -> None:
 
         register_generator("my_orm", MyORMGenerator)
     """
-    # Validate inheritance
     if not isinstance(generator_class, type) or not issubclass(
         generator_class, BaseGenerator
     ):
@@ -45,17 +39,14 @@ def register_generator(name: str, generator_class: Type[BaseGenerator]) -> None:
             f"Generator must inherit from BaseGenerator, got {generator_class}"
         )
 
-    # Validate required methods
     required_methods = ["generate_model", "create_header"]
     for method in required_methods:
         if not callable(getattr(generator_class, method, None)):
             raise TypeError(f"Generator missing required method: {method}")
 
-    # Validate name
     if not name.isidentifier():
         raise ValueError(f"Invalid generator name: {name!r}. Must be a valid identifier.")
 
-    # Check for conflicts with built-in generators
     from omymodels.generators import models as builtin_generators
 
     if name in builtin_generators:
@@ -154,12 +145,9 @@ def discover_plugins() -> None:
                 generator_class = ep.load()
                 register_generator(ep.name, generator_class)
             except Exception:
-                # Skip failed plugins silently
                 pass
     except Exception:
-        # Entry points not available
         pass
 
 
-# Auto-discover plugins on import
 discover_plugins()

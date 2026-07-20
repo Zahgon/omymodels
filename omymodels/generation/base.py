@@ -1,4 +1,3 @@
-"""Base generator class for all model generators."""
 
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional
@@ -7,11 +6,6 @@ from table_meta.model import TableMeta
 
 
 class BaseGenerator(ABC):
-    """Abstract base class for all model generators.
-
-    All generators (ORM, Pydantic, Dataclass, etc.) should inherit from this class
-    and implement the abstract methods.
-    """
 
     def __init__(self):
         self.custom_types: Dict[str, Any] = {}
@@ -61,19 +55,7 @@ class BaseGenerator(ABC):
         self.custom_types[type_name] = type_def
 
     def get_custom_type(self, type_name: str) -> Optional[str]:
-        """Get mapped custom type if exists.
-
-        Args:
-            type_name: Name of the type to look up
-
-        Returns:
-            Mapped type name or None if not found
-        """
-        column_type = self.custom_types.get(type_name)
-        if isinstance(column_type, tuple):
-            return column_type[1]
-        return None
+        pass
 
     def reset(self) -> None:
-        """Reset generator state for reuse."""
-        self.custom_types = {}
+        pass

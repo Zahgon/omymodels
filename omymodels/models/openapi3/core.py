@@ -1,7 +1,3 @@
-"""OpenAPI 3 schema generator.
-
-Generates OpenAPI 3 schema definitions from DDL or Python models.
-"""
 
 import json
 from typing import Any, Dict, List, Optional
@@ -23,35 +19,26 @@ from omymodels.types import (
 )
 
 
-# Map SQL types to OpenAPI 3 types
 TYPE_MAPPING = {
-    # String types
     "string": {"type": "string"},
     "str": {"type": "string"},
-    # Integer types
     "int": {"type": "integer"},
     "integer": {"type": "integer"},
     "bigint": {"type": "integer", "format": "int64"},
     "smallint": {"type": "integer", "format": "int32"},
-    # Float types
     "float": {"type": "number", "format": "float"},
     "double": {"type": "number", "format": "double"},
     "decimal": {"type": "number"},
     "numeric": {"type": "number"},
-    # Boolean
     "bool": {"type": "boolean"},
     "boolean": {"type": "boolean"},
-    # Date/Time
     "date": {"type": "string", "format": "date"},
     "time": {"type": "string", "format": "time"},
     "datetime": {"type": "string", "format": "date-time"},
     "timestamp": {"type": "string", "format": "date-time"},
-    # UUID
     "uuid": {"type": "string", "format": "uuid"},
-    # JSON
     "json": {"type": "object"},
     "jsonb": {"type": "object"},
-    # Binary
     "bytea": {"type": "string", "format": "byte"},
     "binary": {"type": "string", "format": "binary"},
     "blob": {"type": "string", "format": "binary"},
@@ -59,38 +46,14 @@ TYPE_MAPPING = {
 
 
 def _add_types_to_mapping(mapping, type_group, oas_type):
-    """Add SQL type group to mapping with given OAS type."""
-    for sql_type in type_group:
-        if sql_type.lower() not in mapping:
-            mapping[sql_type.lower()] = oas_type.copy()
+    pass
 
 
 def build_type_mapping() -> Dict[str, Dict[str, str]]:
-    """Build complete type mapping from SQL type groups."""
-    mapping = dict(TYPE_MAPPING)
-
-    type_groups = [
-        (string_types, {"type": "string"}),
-        (text_types, {"type": "string"}),
-        (integer_types, {"type": "integer"}),
-        (big_integer_types, {"type": "integer", "format": "int64"}),
-        (float_types, {"type": "number", "format": "float"}),
-        (numeric_types, {"type": "number"}),
-        (boolean_types, {"type": "boolean"}),
-        (datetime_types, {"type": "string", "format": "date-time"}),
-        (uuid_types, {"type": "string", "format": "uuid"}),
-        (json_types, {"type": "object"}),
-        (binary_types, {"type": "string", "format": "binary"}),
-    ]
-
-    for type_group, oas_type in type_groups:
-        _add_types_to_mapping(mapping, type_group, oas_type)
-
-    return mapping
+    pass
 
 
 class ModelGenerator:
-    """Generator for OpenAPI 3 schema definitions."""
 
     def __init__(self):
         self.custom_types: Dict[str, Any] = {}
@@ -107,21 +70,17 @@ class ModelGenerator:
         """Get OpenAPI type for a column."""
         sql_type = self._normalize_type(column.type)
 
-        # Check custom types (enums)
         if sql_type in self.custom_types:
             return {"$ref": f"#/components/schemas/{sql_type}"}
 
-        # Look up in type mapping
         oas_type = self.type_mapping.get(sql_type, {"type": "string"})
 
-        # Handle arrays
         if "[" in column.type:
             return {
                 "type": "array",
                 "items": dict(oas_type)
             }
 
-        # Handle size for string types
         if oas_type.get("type") == "string" and column.size:
             result = dict(oas_type)
             if isinstance(column.size, int):
@@ -132,12 +91,10 @@ class ModelGenerator:
 
     def _to_pascal_case(self, name: str) -> str:
         """Convert table name to PascalCase for schema name."""
-        # Remove quotes and schema prefix
         name = name.replace('"', '').replace("'", "")
         if "." in name:
             name = name.split(".")[-1]
 
-        # Convert to PascalCase
         words = name.replace("-", "_").split("_")
         return "".join(word.capitalize() for word in words)
 
@@ -195,19 +152,15 @@ class ModelGenerator:
         if required:
             schema["required"] = required
 
-        # Store for later retrieval
         self.schemas[schema_name] = schema
 
-        # Return empty string - actual output is in create_header
         return ""
 
     def create_header(self, tables: List[TableMeta], **kwargs) -> str:
         """Generate complete OpenAPI 3 components/schemas section."""
-        # Generate all schemas first
         for table in tables:
             self.generate_model(table, **kwargs)
 
-        # Add enum schemas
         enum_schemas = {}
         for enum_name, enum_def in self.custom_types.items():
             if hasattr(enum_def, "values"):
@@ -216,7 +169,6 @@ class ModelGenerator:
                     "enum": list(enum_def.values)
                 }
 
-        # Combine all schemas
         all_schemas = {**enum_schemas, **self.schemas}
 
         output = {
@@ -229,68 +181,7 @@ class ModelGenerator:
 
 
 def parse_openapi3_schema(schema_content: str) -> List[Dict]:
-    """Parse OpenAPI 3 schema and convert to table meta format.
-
-    Args:
-        schema_content: OpenAPI 3 schema as JSON or YAML string
-
-    Returns:
-        List of parsed model definitions compatible with omymodels
-    """
-    try:
-        schema = json.loads(schema_content)
-    except json.JSONDecodeError:
-        # Try YAML if JSON fails
-        try:
-            import yaml
-            schema = yaml.safe_load(schema_content)
-        except ImportError:
-            raise ValueError("Cannot parse schema. Install pyyaml for YAML support.")
-
-    schemas = schema.get("components", {}).get("schemas", {})
-    if not schemas:
-        # Try top-level definitions (Swagger 2.0 compatibility)
-        schemas = schema.get("definitions", {})
-
-    models = []
-
-    for name, definition in schemas.items():
-        if definition.get("type") == "object":
-            attrs = []
-            properties = definition.get("properties", {})
-            required_fields = set(definition.get("required", []))
-
-            for prop_name, prop_def in properties.items():
-                attr = {
-                    "name": prop_name,
-                    "type": _oas_to_python_type(prop_def),
-                    "default": prop_def.get("default"),
-                }
-
-                # Set properties based on required
-                attr["properties"] = {
-                    "nullable": prop_name not in required_fields
-                }
-
-                attrs.append(attr)
-
-            models.append({
-                "name": name,
-                "attrs": attrs,
-                "parents": ["BaseModel"],  # Default to Pydantic-style
-                "properties": {},
-            })
-
-        elif "enum" in definition:
-            # Handle enum types
-            models.append({
-                "name": name,
-                "attrs": [{"name": v, "value": v} for v in definition["enum"]],
-                "parents": ["str", "Enum"],
-                "properties": {},
-            })
-
-    return models
+    pass
 
 
 def _oas_to_python_type(prop_def: Dict) -> str:
@@ -298,18 +189,15 @@ def _oas_to_python_type(prop_def: Dict) -> str:
     oas_type = prop_def.get("type", "string")
     oas_format = prop_def.get("format")
 
-    # Handle refs
     if "$ref" in prop_def:
         ref = prop_def["$ref"]
         return ref.split("/")[-1]
 
-    # Handle arrays
     if oas_type == "array":
         items = prop_def.get("items", {})
         item_type = _oas_to_python_type(items)
         return f"List[{item_type}]"
 
-    # Type mapping
     type_map = {
         ("string", None): "str",
         ("string", "date"): "datetime.date",

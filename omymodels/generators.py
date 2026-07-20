@@ -1,4 +1,3 @@
-"""Generator registry and utilities."""
 
 import pathlib
 from types import ModuleType
@@ -16,7 +15,6 @@ from omymodels.models.sqlalchemy_core import core as sc
 from omymodels.models.sqlalchemy_v2 import core as s2
 from omymodels.models.sqlmodel import core as sm
 
-# Built-in generator modules
 models = {
     "gino": g,
     "pydantic": p,
@@ -52,19 +50,16 @@ def get_generator_by_type(models_type: str):
     Raises:
         ValueError: If generator type is not found
     """
-    # Check built-in generators first
     model = get_model(models_type)
     if model:
         return getattr(model, "ModelGenerator")()
 
-    # Check custom generators
     from omymodels.plugins import is_custom_generator, get_custom_generator
 
     if is_custom_generator(models_type):
         generator_class = get_custom_generator(models_type)
         return generator_class()
 
-    # Get list of all available generators for error message
     from omymodels.plugins import list_generators
 
     available = list(list_generators().keys())
@@ -75,14 +70,7 @@ def get_generator_by_type(models_type: str):
 
 
 def get_supported_models() -> List[str]:
-    """Get list of all supported model types (built-in and custom).
-
-    Returns:
-        List of generator names
-    """
-    from omymodels.plugins import list_generators
-
-    return list(list_generators().keys())
+    pass
 
 
 def render_jinja2_template(
@@ -103,7 +91,6 @@ def render_jinja2_template(
         pathlib.Path(__file__).parent / "models" / models_type / f"{models_type}.jinja2"
     )
 
-    # For custom generators without templates, use simple concatenation
     if not template_file.exists():
         return f"{headers}\n{models}"
 

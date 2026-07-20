@@ -1,4 +1,3 @@
-"""Base generator for ORM generators (Gino, SQLAlchemy, SQLModel)."""
 
 from typing import Any, Dict, List, Set
 
@@ -10,11 +9,6 @@ from omymodels.types import datetime_types
 
 
 class ORMGenerator(BaseGenerator):
-    """Base class for ORM generators (Gino, SQLAlchemy, SQLModel).
-
-    Provides common functionality for generating ORM models including
-    column definitions, constraints, indexes, and foreign keys.
-    """
 
     def __init__(self):
         super().__init__()
@@ -26,12 +20,7 @@ class ORMGenerator(BaseGenerator):
         self.templates: Any = None
 
     def reset(self) -> None:
-        """Reset generator state for reuse."""
-        super().reset()
-        self.state = set()
-        self.postgresql_dialect_cols = set()
-        self.constraint = False
-        self.im_index = False
+        pass
 
     def prepare_column_default(self, column: Column, column_str: str) -> str:
         """Process default value for ORM column.
@@ -76,34 +65,4 @@ class ORMGenerator(BaseGenerator):
         constraint_import: str,
         index_import: str,
     ) -> str:
-        """Build common ORM header imports.
-
-        Args:
-            tables: List of tables
-            schema: Whether schema is global
-            func_import: Import for func (e.g., from sqlalchemy import func)
-            dialect_import: Template for PostgreSQL dialect imports
-            constraint_import: Import for UniqueConstraint
-            index_import: Import for Index
-
-        Returns:
-            Header import statements
-        """
-        header = ""
-
-        if "func" in self.state:
-            header += func_import + "\n"
-
-        if self.postgresql_dialect_cols:
-            header += (
-                dialect_import.format(types=",".join(self.postgresql_dialect_cols))
-                + "\n"
-            )
-
-        if self.constraint:
-            header += constraint_import + "\n"
-
-        if self.im_index:
-            header += index_import + "\n"
-
-        return header
+        pass

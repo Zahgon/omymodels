@@ -8,18 +8,10 @@ from omymodels.models.pydantic_v2 import templates as pt
 from omymodels.models.pydantic_v2.types import types_mapping
 from omymodels.types import datetime_types, string_types
 
-# Types that support max_length constraint
 MAX_LENGTH_TYPES = string_types
 
 
 class ModelGenerator:
-    """Pydantic v2 model generator.
-
-    Key differences from Pydantic v1:
-    - Uses `X | None` syntax instead of `Optional[X]`
-    - Uses `dict | list` for JSON types instead of `Json`
-    - No need to import Json from pydantic
-    """
 
     def __init__(self):
         self.imports = {pt.base_model}
@@ -46,7 +38,6 @@ class ModelGenerator:
         if "datetime" in _type:
             self.datetime_import = True
         elif "[" in column.type:
-            # Array types use list[X] syntax in Python 3.9+
             _type = f"list[{_type}]"
         if _type == "UUID":
             self.uuid_import = True
@@ -56,7 +47,6 @@ class ModelGenerator:
         """Check if column should have max_length constraint."""
         if not column.size:
             return False
-        # Only add max_length for string types (varchar, char, etc.), not text
         original_type = column.type.lower().split("[")[0]
         return original_type in MAX_LENGTH_TYPES
 
@@ -64,7 +54,6 @@ class ModelGenerator:
         _type = None
         max_length = column.size if self._should_add_max_length(column) else None
 
-        # Pydantic v2 uses X | None syntax
         if column.nullable:
             column_str = pt.pydantic_nullable_attr
         else:
@@ -77,11 +66,9 @@ class ModelGenerator:
 
         column_str = column_str.format(arg_name=column.name, type=_type)
 
-        # Handle max_length with Field()
         if max_length is not None:
             self.imports.add("Field")
             field_params = []
-            # Handle defaults
             if column.nullable and not defaults_off:
                 field_params.append("default=None")
             elif column.default is not None and not defaults_off:
@@ -93,7 +80,6 @@ class ModelGenerator:
         elif column.default is not None and not defaults_off:
             column_str = self.add_default_values(column_str, column)
         elif column.nullable and not defaults_off:
-            # Nullable fields without explicit default should default to None
             column_str += pt.pydantic_default_attr.format(default="None")
 
         return column_str
@@ -103,12 +89,10 @@ class ModelGenerator:
         if column.default is None or str(column.default).upper() == "NULL":
             return ""
 
-        # Handle datetime default values
         if column.type.upper() in datetime_types:
             if datetime_now_check(column.default.lower()):
                 return "datetime.datetime.now()"
 
-        # Add quotes for string defaults if not already quoted
         default_val = column.default
         if isinstance(default_val, str) and "'" not in default_val and '"' not in default_val:
             default_val = f"'{default_val}'"
@@ -116,20 +100,16 @@ class ModelGenerator:
 
     @staticmethod
     def add_default_values(column_str: str, column: Column) -> str:
-        # Handle datetime default values
         if column.type.upper() in datetime_types:
             if datetime_now_check(column.default.lower()):
-                # Handle functions like CURRENT_TIMESTAMP
                 column.default = "datetime.datetime.now()"
             elif column.default.upper() != "NULL" and "'" not in column.default:
                 column.default = f"'{column.default}'"
 
-        # If the default is 'NULL', set default to None for nullable fields
         if column.default.upper() == "NULL":
             column_str += pt.pydantic_default_attr.format(default="None")
             return column_str
 
-        # Append the default value
         column_str += pt.pydantic_default_attr.format(default=column.default)
         return column_str
 
@@ -143,7 +123,6 @@ class ModelGenerator:
         **kwargs,
     ) -> str:
         model = ""
-        # mean one model one table
         model += "\n\n"
         model += (
             pt.pydantic_class.format(
@@ -160,7 +139,6 @@ class ModelGenerator:
 
     def create_header(self, *args, **kwargs) -> str:
         header = ""
-        # Required for X | None syntax in Python 3.9
         header += pt.future_annotations + "\n\n"
         if self.uuid_import:
             header += pt.uuid_import + "\n"
